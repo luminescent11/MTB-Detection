@@ -12,21 +12,40 @@ Our own idea.
 I used the [ZN-stained sputum smear images dataset](https://data.mendeley.com/datasets/34gymtj5yc/9), which used two camera systems: Hayear and Optilab. The original dataset contained 1438 images with 11447 examples at a roughly 80 / 10 / 10 split. I excluded 170 / 25 / 17 ambiguous images that shared labels with another image, as well as corrected a corrupted label.
 
 Two experiments to measured change in performance from acquisition shift between these two cameras: experiment A trained and validated on both systems, and B trained and validated only on Hayear. The baseline was the median count for each model's training set. I fine-tuned a YOLO26n model (because of its aptitude at small object detection) and froze the confidence cutoff chosen on the validation set (A 0.34, B 0.30) before testing. Nano size was chosen for low-resource hardware.
+
+also A494, C
+confidence cutoff for A494 was 0.35, for C was 0.35 (roughly similar)
+
 ## Results
 ### Metrics
-Model A scored 1.66 overall MAE on held-out test set (68% decrease from baseline). Model B's MAE for Optilab was 27% lower than for Hayear and matched model A's, not supporting the original hypothesis. This may have been because of YOLO augmentations simulating camera differences or leakage between images of the same slide.
+OLD: Model A scored 1.66 overall MAE on held-out test set (68% decrease from baseline). Model B's MAE for Optilab was 27% lower than for Hayear and matched model A's, not supporting the original hypothesis. This may have been because of YOLO augmentations simulating camera differences or leakage between images of the same slide.
 
-| Test set | Model | MAE ↓ | Prec. | Recall | Misses | False alarms |
-|---|---|---:|---:|---:|---:|---:|
-| Hayear (67) | Baseline | 5.25 | – | – | – | – |
-| | A: both cameras | 1.87 | 0.77 | 0.72 | 170 | 127 |
-| | B: Hayear only | 1.99 | 0.74 | 0.73 | 164 | 151 |
-| **Optilab (63)** | Baseline | 5.03 | – | – | – | – |
-| | A: both cameras | 1.44 | 0.80 | 0.72 | 137 | 90 |
-| | **B: unseen camera** | **1.44** | 0.76 | 0.72 | 140 | **115** |
-| Overall (130) | Baseline | 5.15 | – | – | – | – |
-| | A: both cameras | 1.66 | 0.78 | 0.72 | 307 | 217 |
-| | B: Hayear only | 1.72 | 0.75 | 0.72 | 304 | 266 |
+| Test set | Model | MAE ↓ | vs. baseline | Precision | Recall | F1 | Misses (FN) | False alarms (FP) | TP |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hayear (67) | Baseline | 5.25 | – | – | – | – | – | – | – |
+| | A: both cameras (979) | 1.87 | −64.5% | 0.77 | 0.72 | 0.74 | 170 | 127 | 430 |
+| | A494: both cameras (494) | 1.96 | −62.8% | 0.74 | 0.73 | 0.73 | 164 | 153 | 436 |
+| | B: Hayear only (494) | 1.99 | −62.2% | 0.74 | 0.73 | 0.74 | 164 | 151 | 436 |
+| | C: Optilab only (485) | 1.82 | −65.3% | 0.74 | 0.75 | 0.75 | 148 | 156 | 452 |
+| Optilab (63) | Baseline | 5.03 | – | – | – | – | – | – | – |
+| | A: both cameras (979) | 1.44 | −71.3% | 0.80 | 0.72 | 0.76 | 137 | 90 | 358 |
+| | A494: both cameras (494) | 1.64 | −67.5% | 0.77 | 0.71 | 0.74 | 145 | 104 | 350 |
+| | B: Hayear only (494) | 1.44 | −71.3% | 0.76 | 0.72 | 0.74 | 140 | 115 | 355 |
+| | C: Optilab only (485) | 1.56 | −69.1% | 0.75 | 0.74 | 0.74 | 130 | 124 | 365 |
+| Overall (130) | Baseline | 5.15 | – | – | – | – | – | – | – |
+| | A: both cameras (979) | 1.66 | −67.7% | 0.78 | 0.72 | 0.75 | 307 | 217 | 788 |
+| | A494: both cameras (494) | 1.80 | −65.0% | 0.75 | 0.72 | 0.74 | 309 | 257 | 786 |
+| | B: Hayear only (494) | 1.72 | −66.5% | 0.75 | 0.72 | 0.74 | 304 | 266 | 791 |
+| | C: Optilab only (485) | 1.69 | −67.1% | 0.75 | 0.75 | 0.75 | 278 | 280 | 817 |
+
+Strangely, both B and C did better than the other on the cameras they did not train or validate on.
+A494 performed worse than A on each camera individually and overall
+Seems like A was almost always the best?
+A494 seemed to do badly compared to B and C, maybe because the two types of cameras were confusing
+
+Ci included zero -> cannot definitively conclude effect from camera shift
+
+*add note regarding metric specifics*
 
 ### Failure Examples - highest absolute error images from model B predicting on Optilab images:
 
@@ -35,7 +54,9 @@ Model A scored 1.66 overall MAE on held-out test set (68% decrease from baseline
 | <img width="324" alt="failure 1" src="https://github.com/user-attachments/assets/4ba24e69-abb5-468d-aa3d-397ad7a4b258" /> | <img width="324" alt="failure 2" src="https://github.com/user-attachments/assets/c616892a-42ae-4831-bfbf-fbf04640bc5c" /> |
 
 ### Limitations
-A and B differ in training size, not just camera. Small test sets: 63–67 images per camera, so metrics are noisy. Detections are acid-fast bacilli assumed as MTB, so positives need confirmation.
+A and B differ in training size, not just camera, in the initial paired experiment. An additional experiment, namely training and evaluating model A494, addressed this limitation.
+
+Small test sets: 63–67 images per camera, so metrics are noisy. Detections are acid-fast bacilli assumed as MTB, so positives need confirmation.
 
 ## What we'd do next
 Make this ready for use in the form of a mobile app or collect data from new cameras, regions, and populations.
